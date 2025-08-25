@@ -1,0 +1,106 @@
+{
+  "name": "Telemetria solar",
+  "nodes": [
+    {
+      "parameters": {
+        "topics": "Generacion/solar1/telemetria/#",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqttTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e8be5215-3e61-4483-8a85-3d2499da9405",
+      "name": "MQTT Trigger1",
+      "credentials": {
+        "mqtt": {
+          "id": "YY8vQQkgEpoeYwSL",
+          "name": "MQTT account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.0.13:8086/api/v2/write?org=test_uao&bucket=solar1&precision=s",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Token C5Gaiw8fyMqEV73HWzJziXCZAHADBvQbMYJITI1kcKVspNDHSV_DVqvbTlanU9B9tdZ83ZJMUri_9KoCr5URmA=="
+            },
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "body": "={{ $json.line }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "18b68f2d-0e68-451e-87a6-39831ce15a88",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "import json\nimport time\n\n# Funcion para aplanar un diccionario anidado (ej. {'a': {'b': 1}} -> {'a_b': 1})\ndef flatten_json(obj, parent_key='', sep='_'):\n    items = {}\n    for k, v in obj.items():\n        new_key = f\"{parent_key}{sep}{k}\" if parent_key else k\n        if isinstance(v, dict):\n            items.update(flatten_json(v, new_key, sep=sep))\n        else:\n            items[new_key] = v\n    return items\n\n# Accedemos a los datos de entrada\nitem_json = items[0].json\n\n# 1. PARSEAR EL PAYLOAD JSON\ntry:\n    message_str = item_json.get('message', '{}')\n    data = json.loads(message_str)\nexcept (json.JSONDecodeError, AttributeError):\n    raise ValueError(\"El mensaje recibido no es un JSON valido.\")\n\n# 2. DEFINIR MEASUREMENT Y TAGS\n# Usamos los valores fijos que especificaste\nmeasurement = \"solar1\"\ntags_string = \"telemetria\"\n\n# 3. PREPARAR LOS CAMPOS (FIELDS)\n# Aplanamos el JSON para tener todos los campos con nombres largos\nflat_data = flatten_json(data)\n\n# A�adimos el campo de estado fijo\nflat_data['estado'] = \"online\"\n\n# Manejamos el timestamp por separado para quitarlo de los campos\ntimestamp_ns = ''\nif 'timestamp' in flat_data:\n    ts_seconds = float(flat_data.pop('timestamp'))\n    timestamp_ns = str(int(ts_seconds * 1_000_000_000))\nelse:\n    timestamp_ns = str(int(time.time() * 1_000_000_000))\n\n# Formateamos todos los campos restantes\nfield_parts = []\nfor key, value in flat_data.items():\n    if value is None:\n        continue\n    # Escapamos la clave por si tiene caracteres especiales\n    escaped_key = key.replace(',', '\\\\,').replace('=', '\\\\=').replace(' ', '\\\\ ')\n\n    if isinstance(value, str):\n        escaped_value = value.replace('\"', '\\\\\"')\n        field_parts.append(f'{escaped_key}=\"{escaped_value}\"')\n    elif isinstance(value, bool):\n        field_parts.append(f'{escaped_key}={str(value).lower()}')\n    elif isinstance(value, int):\n        field_parts.append(f'{escaped_key}={value}i')\n    elif isinstance(value, float):\n        field_parts.append(f'{escaped_key}={value}')\n\nfield_string = ','.join(field_parts)\n\nif not field_string:\n    raise ValueError(\"No se encontraron campos validos en el payload.\")\n\n# 4. ENSAMBLAR LA LINEA FINAL\nline_protocol = f\"{measurement},sensor={tags_string} {field_string}\"\n\n# Devolvemos el resultado\nreturn [{'json': {'line': line_protocol}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "0f47caca-122d-4325-89b1-dec461236cbe",
+      "name": "Code1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "MQTT Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "150bba9e-4f7f-4c3b-9887-d267793feeee",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "39f2072551854526bf3d3c4fec25061bec0311f74d6b315b41addecd113ddcf9"
+  },
+  "id": "hYuuxOzKmfqdiXOn",
+  "tags": []
+}

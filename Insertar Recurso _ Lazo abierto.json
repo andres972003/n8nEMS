@@ -1,0 +1,176 @@
+{
+  "name": "Insertar Recurso / Lazo abierto",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c31e71d9-3658-4088-af32-430e4575e146",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "topic": "n8n/diesel1",
+        "sendInputData": false,
+        "message": "{\"refP\":3000.0,\"refQ\":1000.0}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqtt",
+      "typeVersion": 1,
+      "position": [
+        544,
+        208
+      ],
+      "id": "ca5d9b65-d205-492b-91fd-19b017ba933a",
+      "name": "MQTT Diesel Prueba",
+      "credentials": {
+        "mqtt": {
+          "id": "YY8vQQkgEpoeYwSL",
+          "name": "MQTT account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "topic": "n8n/biomass1",
+        "sendInputData": false,
+        "message": "{\"refP\":3000,\"refQ\":1000.0}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqtt",
+      "typeVersion": 1,
+      "position": [
+        544,
+        384
+      ],
+      "id": "21130ecc-a05b-4d64-99d7-e456e932db9b",
+      "name": "MQTT Biomass Prueba",
+      "credentials": {
+        "mqtt": {
+          "id": "YY8vQQkgEpoeYwSL",
+          "name": "MQTT account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "## Prueba de comunicacion\nPotencia refPQ ´para biomasa y diesel"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        752,
+        208
+      ],
+      "typeVersion": 1,
+      "id": "7bdbe320-dbfe-4de1-ace3-90530873cb0f",
+      "name": "Sticky Note",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "w8tfO4U1p2dPMAQG",
+          "mode": "list",
+          "cachedResultName": "Control EMS + Contragolpe"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        544,
+        -176
+      ],
+      "id": "6660f1ac-cc08-47bc-8565-179228b47501",
+      "name": "Contragolpe",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "topic": "n8n/recurso",
+        "sendInputData": false,
+        "message": "{\"recurso\":1}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqtt",
+      "typeVersion": 1,
+      "position": [
+        544,
+        0
+      ],
+      "id": "a975d91e-9e39-49de-b22d-cdc823377dd2",
+      "name": "MQTT Recurso",
+      "credentials": {
+        "mqtt": {
+          "id": "YY8vQQkgEpoeYwSL",
+          "name": "MQTT account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "MQTT Recurso",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MQTT Diesel Prueba",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MQTT Biomass Prueba",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Contragolpe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1a6ad3d1-611f-4c98-b6ca-5d6ad25ac955",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "39f2072551854526bf3d3c4fec25061bec0311f74d6b315b41addecd113ddcf9"
+  },
+  "id": "qFjc02t8IGHGGBDx",
+  "tags": []
+}

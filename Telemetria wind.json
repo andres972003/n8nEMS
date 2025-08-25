@@ -1,0 +1,215 @@
+{
+  "name": "Telemetria wind",
+  "nodes": [
+    {
+      "parameters": {
+        "topics": "Generacion/eolico1/telemetria/#",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqttTrigger",
+      "typeVersion": 1,
+      "position": [
+        304,
+        208
+      ],
+      "id": "6a915198-a384-4873-8351-b59818a8cc68",
+      "name": "MQTT Trigger1",
+      "credentials": {
+        "mqtt": {
+          "id": "YY8vQQkgEpoeYwSL",
+          "name": "MQTT account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.0.13:8086/api/v2/write?org=test_uao&bucket=eolico1&precision=s",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Token OKZ0FRu4I5T6B2GkeFJRqmenVi_6MrfOHBWECWnx0S_0ooIYlVslKPdWuGnR_-FaqCqaSx4Rfny8_48FZro1Dg=="
+            },
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "body": "={{ $json.line }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        912,
+        208
+      ],
+      "id": "290a8ab9-4799-4ba2-a9bf-78486db62bb6",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "import json\nimport time\n\n# Funcion para aplanar un diccionario anidado (ej. {'a': {'b': 1}} -> {'a_b': 1})\ndef flatten_json(obj, parent_key='', sep='_'):\n    items = {}\n    for k, v in obj.items():\n        new_key = f\"{parent_key}{sep}{k}\" if parent_key else k\n        if isinstance(v, dict):\n            items.update(flatten_json(v, new_key, sep=sep))\n        else:\n            items[new_key] = v\n    return items\n\n# Accedemos a los datos de entrada\nitem_json = items[0].json\n\n# 1. PARSEAR EL PAYLOAD JSON\ntry:\n    message_str = item_json.get('message', '{}')\n    data = json.loads(message_str)\nexcept (json.JSONDecodeError, AttributeError):\n    raise ValueError(\"El mensaje recibido no es un JSON valido.\")\n\n# 2. DEFINIR MEASUREMENT Y TAGS\n# Usamos los valores fijos que especificaste\nmeasurement = \"eolico1\"\ntags_string = \"telemetria\"\n\n# 3. PREPARAR LOS CAMPOS (FIELDS)\n# Aplanamos el JSON para tener todos los campos con nombres largos\nflat_data = flatten_json(data)\n\n# A�adimos el campo de estado fijo\nflat_data['estado'] = \"online\"\n\n# Manejamos el timestamp por separado para quitarlo de los campos\ntimestamp_ns = ''\nif 'timestamp' in flat_data:\n    ts_seconds = float(flat_data.pop('timestamp'))\n    timestamp_ns = str(int(ts_seconds * 1_000_000_000))\nelse:\n    timestamp_ns = str(int(time.time() * 1_000_000_000))\n\n# Formateamos todos los campos restantes\nfield_parts = []\nfor key, value in flat_data.items():\n    if value is None:\n        continue\n    # Escapamos la clave por si tiene caracteres especiales\n    escaped_key = key.replace(',', '\\\\,').replace('=', '\\\\=').replace(' ', '\\\\ ')\n\n    if isinstance(value, str):\n        escaped_value = value.replace('\"', '\\\\\"')\n        field_parts.append(f'{escaped_key}=\"{escaped_value}\"')\n    elif isinstance(value, bool):\n        field_parts.append(f'{escaped_key}={str(value).lower()}')\n    elif isinstance(value, int):\n        field_parts.append(f'{escaped_key}={value}i')\n    elif isinstance(value, float):\n        field_parts.append(f'{escaped_key}={value}')\n\nfield_string = ','.join(field_parts)\n\nif not field_string:\n    raise ValueError(\"No se encontraron campos validos en el payload.\")\n\n# 4. ENSAMBLAR LA LINEA FINAL\nline_protocol = f\"{measurement},sensor={tags_string} {field_string}\"\n\n# Devolvemos el resultado\nreturn [{'json': {'line': line_protocol}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        208
+      ],
+      "id": "68a806c3-c9b0-4640-9d8c-61a95c9051bc",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "topics": "encyclopedia/temperature/#",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqttTrigger",
+      "typeVersion": 1,
+      "position": [
+        304,
+        32
+      ],
+      "id": "4a5de544-6b0e-4701-a32b-d116f6e932f4",
+      "name": "MQTT Trigger2",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.0.26:8086/api/v2/write?org=test_uao&bucket=test_mqtt&precision=s",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Token sPuOYQnLiOxNxZFnVTj15iA7n9FI8ezEN6Z3FOAMN9QrSjuErJDevvwNu8z9BIBq2upcyOTACJ__sEBzqy0cVg=="
+            },
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "body": "={{ $json.line }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        912,
+        32
+      ],
+      "id": "ef7777ca-233c-4fbb-bcf1-e6899b8481dd",
+      "name": "HTTP Request",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "input_data = items[0].json\n\ntopic_str = input_data.get('topic', 'unknown/unknown')\nvalue = input_data.get('message', 0)\n\ntopic_parts = topic_str.split('/')\nmeasurement = topic_parts[0]\nsensor = topic_parts[1]\n\nline_protocol = f\"{measurement},sensor={sensor} value={value}\"\n\nreturn [{'json': {'line': line_protocol}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        32
+      ],
+      "id": "11905c05-6d48-4b3b-82e3-1a1ee2c63e57",
+      "name": "Code",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "content": "## Bucket Eolico"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        192
+      ],
+      "typeVersion": 1,
+      "id": "6eaca81b-6762-44a4-8750-d0bc819e95a5",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Bucket Test_mqtt\n"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        0
+      ],
+      "typeVersion": 1,
+      "id": "720b19eb-06e1-419b-8818-4e4fc32def99",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "MQTT Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MQTT Trigger2": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "329518b1-fd4c-458a-8d33-21df6657984d",
+  "meta": {
+    "instanceId": "39f2072551854526bf3d3c4fec25061bec0311f74d6b315b41addecd113ddcf9"
+  },
+  "id": "WVXZyR53gliwPzi3",
+  "tags": []
+}

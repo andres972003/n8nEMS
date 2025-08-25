@@ -1,0 +1,106 @@
+{
+  "name": "Telemetria diesel",
+  "nodes": [
+    {
+      "parameters": {
+        "topics": "Generacion/diesel1/telemetria/#",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mqttTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "97f21039-914e-4160-8eb9-bfff5e4522aa",
+      "name": "MQTT Trigger1",
+      "credentials": {
+        "mqtt": {
+          "id": "YY8vQQkgEpoeYwSL",
+          "name": "MQTT account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://192.168.0.13:8086/api/v2/write?org=test_uao&bucket=diesel1&precision=s",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Token NUKxFPJntBLk5fCh0oqntfLDUXfqwuLsK_MbKymgMI9r2Bsj3rIuTOSWI7-y6F2LFTVB1Rc2BIimBf46Jcqq0Q=="
+            },
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "body": "={{ $json.line }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "91ead9d1-2fc8-4353-8685-d9e748b69c46",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "import json\nimport time\n\n# Funcion para aplanar un diccionario anidado (ej. {'a': {'b': 1}} -> {'a_b': 1})\ndef flatten_json(obj, parent_key='', sep='_'):\n    items = {}\n    for k, v in obj.items():\n        new_key = f\"{parent_key}{sep}{k}\" if parent_key else k\n        if isinstance(v, dict):\n            items.update(flatten_json(v, new_key, sep=sep))\n        else:\n            items[new_key] = v\n    return items\n\n# Accedemos a los datos de entrada\nitem_json = items[0].json\n\n# 1. PARSEAR EL PAYLOAD JSON\ntry:\n    message_str = item_json.get('message', '{}')\n    data = json.loads(message_str)\nexcept (json.JSONDecodeError, AttributeError):\n    raise ValueError(\"El mensaje recibido no es un JSON valido.\")\n\n# 2. DEFINIR MEASUREMENT Y TAGS\n# Usamos los valores fijos que especificaste\nmeasurement = \"diesel1\"\ntags_string = \"telemetria\"\n\n# 3. PREPARAR LOS CAMPOS (FIELDS)\n# Aplanamos el JSON para tener todos los campos con nombres largos\nflat_data = flatten_json(data)\n\n# A�adimos el campo de estado fijo\nflat_data['estado'] = \"online\"\n\n# Manejamos el timestamp por separado para quitarlo de los campos\ntimestamp_ns = ''\nif 'timestamp' in flat_data:\n    ts_seconds = float(flat_data.pop('timestamp'))\n    timestamp_ns = str(int(ts_seconds * 1_000_000_000))\nelse:\n    timestamp_ns = str(int(time.time() * 1_000_000_000))\n\n# Formateamos todos los campos restantes\nfield_parts = []\nfor key, value in flat_data.items():\n    if value is None:\n        continue\n    # Escapamos la clave por si tiene caracteres especiales\n    escaped_key = key.replace(',', '\\\\,').replace('=', '\\\\=').replace(' ', '\\\\ ')\n\n    if isinstance(value, str):\n        escaped_value = value.replace('\"', '\\\\\"')\n        field_parts.append(f'{escaped_key}=\"{escaped_value}\"')\n    elif isinstance(value, bool):\n        field_parts.append(f'{escaped_key}={str(value).lower()}')\n    elif isinstance(value, int):\n        field_parts.append(f'{escaped_key}={value}i')\n    elif isinstance(value, float):\n        field_parts.append(f'{escaped_key}={value}')\n\nfield_string = ','.join(field_parts)\n\nif not field_string:\n    raise ValueError(\"No se encontraron campos validos en el payload.\")\n\n# 4. ENSAMBLAR LA LINEA FINAL\nline_protocol = f\"{measurement},sensor={tags_string} {field_string}\"\n\n# Devolvemos el resultado\nreturn [{'json': {'line': line_protocol}}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "e5940563-cdb9-4f19-8758-bf49c697d070",
+      "name": "Code1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "MQTT Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "610da04a-02dd-42ed-9844-1fb4e5efae8d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "39f2072551854526bf3d3c4fec25061bec0311f74d6b315b41addecd113ddcf9"
+  },
+  "id": "5q2T9cjQOgiRAd8f",
+  "tags": []
+}
